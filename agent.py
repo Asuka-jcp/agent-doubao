@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List
 
 from dotenv import load_dotenv
+from duckduckgo_search import DDGS
 from openai import OpenAI
 
 
@@ -67,6 +68,28 @@ class DoubaoAgent:
                             }
                         },
                         "required": ["expression"],
+                    },
+                },
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "web_search",
+                    "description": "联网搜索公开网页信息，返回摘要、标题和链接。",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "query": {
+                                "type": "string",
+                                "description": "要搜索的问题或关键词。",
+                            },
+                            "max_results": {
+                                "type": "integer",
+                                "description": "返回结果数量，建议 3-5。",
+                                "default": 3,
+                            },
+                        },
+                        "required": ["query"],
                     },
                 },
             },
@@ -142,6 +165,14 @@ class DoubaoAgent:
                 raise ToolExecutionError("calculate 缺少 expression 参数。")
             return str(_safe_eval(expression))
 
+        if name == "web_search":
+            query = str(args.get("query", "")).strip()
+            if not query:
+                raise ToolExecutionError("web_search 缺少 query 参数。")
+            max_results = int(args.get("max_results", 3))
+            max_results = max(1, min(max_results, 5))
+            return _web_search(query, max_results=max_results)
+
         raise ToolExecutionError(f"未知工具: {name}")
 
 
@@ -169,6 +200,28 @@ def _safe_eval(expr: str) -> float:
         if isinstance(n, ast.Constant) and not isinstance(n.value, (int, float)):
             raise ToolExecutionError("仅允许数字常量")
     return float(eval(compile(node, "<safe_eval>", "eval"), {"__builtins__": {}}, {}))
+
+
+def _web_search(query: str, max_results: int = 3) -> str:
+    try:
+        with DDGS() as ddgs:
+            rows = list(ddgs.text(query, region="wt-wt", max_results=max_results))
+    except Exception as e:
+        raise ToolExecutionError(f"联网搜索失败: {e}") from e
+
+    if not rows:
+        return "没有检索到相关结果。"
+
+    normalized = []
+    for item in rows[:max_results]:
+        normalized.append(
+            {
+                "title": item.get("title", ""),
+                "url": item.get("href", ""),
+                "snippet": item.get("body", ""),
+            }
+        )
+    return json.dumps(normalized, ensure_ascii=False, indent=2)
 
 
 def parse_args() -> argparse.Namespace:
