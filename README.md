@@ -73,3 +73,15 @@ python agent.py --temperature 0.7 --max-tokens 1024 --system-prompt "你是我�
 - 如果返回模型不存在，请检查 `ARK_MODEL`（Endpoint ID）是否正确。
 - 工具调用需要模型支持 function/tool calling。
 
+
+## 8. FAQ：知识库 RAG 就是联网搜索吗？
+
+不是一回事，但可以组合使用：
+
+- **RAG（Retrieval-Augmented Generation）**：先从你指定的数据源检索（如企业文档、PDF、数据库、向量库），再把检索结果给模型回答。
+- **联网搜索**：去互联网抓取公开网页信息（新闻、论坛、官网等）再总结。
+
+一个常见实践是：
+1. 先用内部知识库 RAG 保证业务准确性；
+2. 再按需启用联网搜索补充最新公开信息；
+3. 最终由模型整合答案并标注来源。
